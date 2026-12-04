@@ -65,7 +65,7 @@ fun SettingsScreen(state: AppState, connect: () -> Unit, modifier: Modifier) {
         }
 
         Section("Neler yedeklensin?") {
-            Category.entries.forEach { c ->
+            Category.available.forEach { c ->
                 Toggle(c.title, c in prefs.categories) { on ->
                     state.update { categories = if (on) categories + c else categories - c }
                     if (on && c.readPermissions.isNotEmpty()) permissions.launch(c.readPermissions.toTypedArray())

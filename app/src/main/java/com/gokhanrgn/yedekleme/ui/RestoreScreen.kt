@@ -129,7 +129,7 @@ fun RestoreScreen(state: AppState, message: (String) -> Unit, modifier: Modifier
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
 
-        if (snapshots.isNotEmpty()) Section("Rehber, mesaj, arama, takvim") {
+        if (snapshots.isNotEmpty()) Section("Kayıtlar") {
             snapshots.take(30).forEach { s ->
                 FilterChip(
                     selected = selected?.id == s.id,
@@ -141,7 +141,7 @@ fun RestoreScreen(state: AppState, message: (String) -> Unit, modifier: Modifier
                     label = { Text(s.name.removePrefix(SNAPSHOT_PREFIX)) }
                 )
             }
-            Category.entries.forEach { category ->
+            Category.available.forEach { category ->
                 val file = files.find { it.name == category.fileName } ?: return@forEach
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Icon(category.icon, null, tint = category.color)

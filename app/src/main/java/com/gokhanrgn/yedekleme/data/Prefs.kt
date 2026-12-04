@@ -8,9 +8,10 @@ class Prefs(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("ayarlar", Context.MODE_PRIVATE)
 
     var categories: Set<Category>
-        get() = sp.getStringSet("categories", null)
+        get() = (sp.getStringSet("categories", null)
             ?.mapNotNull { name -> Category.entries.find { it.name == name } }?.toSet()
-            ?: setOf(Category.CONTACTS, Category.SMS, Category.CALLS, Category.CALENDAR)
+            ?: setOf(Category.CONTACTS, Category.SMS, Category.CALLS, Category.CALENDAR))
+            .filter { it in Category.available }.toSet()
         set(v) = sp.edit().putStringSet("categories", v.map { it.name }.toSet()).apply()
 
     /** Günlük otomatik yedekleme saatleri, "HH:mm". */

@@ -28,7 +28,10 @@ Yeni anahtar üretmek isterseniz:
 4. İstemciler > Create client > **Android**: paket adı `com.gokhanrgn.yedekleme`, SHA-1 = anahtarınızın parmak izi (`keytool -list -v -keystore imza.jks -alias yedekleme`).
 
 ### 3. APK
-Actions sekmesi > **APK derle** > son çalışma > `yedekle-apk` dosyasını indirip zip'ten çıkarın ve telefona kurun.
+[Releases](../../releases/latest) sayfasından indirin:
+- `yedekle.apk`: telefondan doğrudan kurulur; **SMS yedekleme/geri yükleme yoktur**.
+- `yedekle-tam-sms.apk`: SMS dahil. Play Protect telefondan kurulumu engelleyebilir; bilgisayardan USB hata ayıklama ile `adb install -r yedekle-tam-sms.apk` komutuyla kurun.
+
 Secret'ları ekledikten sonra "Run workflow" ile yeniden derleyin.
 
 ## Android kısıtlamaları

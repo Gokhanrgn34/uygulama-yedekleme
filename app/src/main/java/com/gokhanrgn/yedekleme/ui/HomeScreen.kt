@@ -99,7 +99,7 @@ fun HomeScreen(state: AppState, connect: () -> Unit, message: (String) -> Unit, 
 
         // Her kategori için en son bilinen sayı.
         val counts = Category.entries.associateWith { c -> history.lastOrNull { c in it.counts }?.counts?.get(c) ?: 0 }
-        val dataOnly = Category.entries.filter { it.fileName != null }
+        val dataOnly = Category.available.filter { it.fileName != null }
 
         Section("Yedek dağılımı") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

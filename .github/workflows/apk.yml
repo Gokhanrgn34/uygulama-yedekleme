@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,8 +30,13 @@ jobs:
       - name: Derle
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: gradle :app:assembleDebug --stacktrace
-      - uses: actions/upload-artifact@v4
-        with:
-          name: yedekle-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+        run: gradle :app:assembleTamDebug :app:assembleHafifDebug --stacktrace
+      - name: İndirme bağlantısı için yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/hafif/debug/app-hafif-debug.apk yedekle.apk
+          cp app/build/outputs/apk/tam/debug/app-tam-debug.apk yedekle-tam-sms.apk
+          gh release create "v1.0.$GITHUB_RUN_NUMBER" yedekle.apk yedekle-tam-sms.apk \
+            --target "$GITHUB_SHA" --latest --title "Yedekle 1.0.$GITHUB_RUN_NUMBER" \
+            --notes "yedekle.apk: telefondan kurulur, SMS yedekleme yoktur. yedekle-tam-sms.apk: SMS dahil; Play Protect telefondan kurulumu engelleyebilir, bilgisayardan 'adb install' ile kurun."

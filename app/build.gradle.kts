@@ -14,8 +14,9 @@ android {
         applicationId = "com.gokhanrgn.yedekleme"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = build
+        versionName = "1.0.$build"
     }
     signingConfigs {
         if (!keystorePath.isNullOrBlank()) create("sabit") {
@@ -28,7 +29,22 @@ android {
     buildTypes {
         debug { signingConfigs.findByName("sabit")?.let { signingConfig = it } }
     }
-    buildFeatures { compose = true }
+    // "hafif" SMS izni istemez: Play Protect telefondan kurulumu engellemez.
+    flavorDimensions += "surum"
+    productFlavors {
+        create("tam") {
+            dimension = "surum"
+            buildConfigField("boolean", "SMS", "true")
+        }
+        create("hafif") {
+            dimension = "surum"
+            buildConfigField("boolean", "SMS", "false")
+        }
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

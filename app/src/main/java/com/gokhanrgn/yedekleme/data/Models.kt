@@ -2,6 +2,7 @@ package com.gokhanrgn.yedekleme.data
 
 import android.Manifest
 import android.os.Build
+import com.gokhanrgn.yedekleme.BuildConfig
 
 enum class Category(val title: String, val fileName: String?) {
     CONTACTS("Rehber", "rehber.json"),
@@ -10,6 +11,11 @@ enum class Category(val title: String, val fileName: String?) {
     CALENDAR("Takvim", "takvim.json"),
     PHOTOS("Fotoğraflar", null),
     APPS("Uygulamalar", null);
+
+    companion object {
+        /** Bu sürümde kullanılabilen kategoriler. */
+        val available: List<Category> get() = entries.filter { BuildConfig.SMS || it != SMS }
+    }
 
     /** Yedekleme için gereken izinler. */
     val readPermissions: List<String>
