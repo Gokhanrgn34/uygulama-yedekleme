@@ -57,7 +57,7 @@ object LocalFiles {
         val data = export(context, category)
         val dir = shareDir(context)
         if (category == Category.CONTACTS) {
-            fun clean(s: String) = s.replace("\\", "\\\\").replace(";", "\;").replace(",", "\\,")
+            fun clean(s: String) = s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
                 .replace("\r", "").replace("\n", "\\n")
             val text = buildString {
                 for (i in 0 until data.length()) {
