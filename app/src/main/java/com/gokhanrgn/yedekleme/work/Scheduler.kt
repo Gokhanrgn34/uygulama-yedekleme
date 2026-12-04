@@ -1,0 +1,66 @@
+package com.gokhanrgn.yedekleme.work
+
+import android.content.Context
+import androidx.work.*
+import com.gokhanrgn.yedekleme.data.Category
+import com.gokhanrgn.yedekleme.data.Prefs
+import java.time.Duration
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.util.concurrent.TimeUnit
+
+object Scheduler {
+    const val BACKUP = "yedekleme"
+    const val RESTORE = "geriyukleme"
+    private const val TRIGGER_TAG = "zamanlayici"
+
+    private fun network(wifiOnly: Boolean) = Constraints.Builder()
+        .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+        .build()
+
+    fun backupNow(context: Context, wifiOnly: Boolean = false) {
+        val request = OneTimeWorkRequestBuilder<BackupWorker>().setConstraints(network(wifiOnly)).build()
+        WorkManager.getInstance(context).enqueueUniqueWork(BACKUP, ExistingWorkPolicy.KEEP, request)
+    }
+
+    fun restore(context: Context, category: Category, fileId: String?) {
+        val request = OneTimeWorkRequestBuilder<RestoreWorker>()
+            .setConstraints(network(false))
+            .setInputData(workDataOf("category" to category.name, "fileId" to fileId))
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(RESTORE, ExistingWorkPolicy.KEEP, request)
+    }
+
+    /** Saat listesi değiştiğinde tüm zamanlayıcıları yeniden kurar. */
+    fun reschedule(context: Context) {
+        WorkManager.getInstance(context).cancelAllWorkByTag(TRIGGER_TAG)
+        Prefs(context).times.forEach { schedule(context, it, ExistingWorkPolicy.REPLACE) }
+    }
+
+    fun schedule(context: Context, time: String, policy: ExistingWorkPolicy) {
+        val now = ZonedDateTime.now()
+        var next = now.with(LocalTime.parse(time))
+        // Birkaç dakika erken tetiklenme aynı güne ikinci kez kurulmasın.
+        if (!next.isAfter(now.plusMinutes(1))) next = next.plusDays(1)
+        val request = OneTimeWorkRequestBuilder<TriggerWorker>()
+            .setInitialDelay(Duration.between(now, next).toMillis(), TimeUnit.MILLISECONDS)
+            .setInputData(workDataOf("time" to time))
+            .addTag(TRIGGER_TAG)
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork("saat_${time}_${next.toLocalDate()}", policy, request)
+    }
+}
+
+/** Saati gelince yedeklemeyi kuyruğa alır ve ertesi günü kurar. */
+class TriggerWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val time = inputData.getString("time") ?: return Result.failure()
+        val prefs = Prefs(applicationContext)
+        if (time in prefs.times) {
+            Scheduler.backupNow(applicationContext, prefs.wifiOnly)
+            Scheduler.schedule(applicationContext, time, ExistingWorkPolicy.KEEP)
+        }
+        return Result.success()
+    }
+}
