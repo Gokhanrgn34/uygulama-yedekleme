@@ -1,5 +1,6 @@
 package com.gokhanrgn.yedekleme.ui
 
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -119,6 +120,22 @@ fun CategoryScreen(
             restore(category, null, path)
         }
     }
+    val (writingFile, _) = workStatus(Scheduler.FILES)
+    // Yazma bitince durum satırı yenilensin.
+    LaunchedEffect(writingFile) { state.refresh() }
+    val chooseTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                state.update { setTarget(category, uri.toString()) }
+                Scheduler.fileBackupNow(context)
+            } catch (e: SecurityException) {
+                message("Bu konum kalıcı erişime izin vermiyor; başka bir konum seçin.")
+            }
+        }
+    }
     val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
         if (uris.isNotEmpty()) LocalFiles.share(context, uris, "image/*")
     }
@@ -213,6 +230,21 @@ fun CategoryScreen(
                 }
             }
             else -> {
+                Section("Kurulumsuz otomatik yedek") {
+                    if (state.prefs.target(category) == null) {
+                        Text("Bir kez dosya yeri seçin (menüden Drive'ı seçebilirsiniz). Ayarlar'daki saatlerde güncellenir.")
+                        Action(Icons.Rounded.AddToDrive, "Drive'da dosya seç") {
+                            withPermission { chooseTarget.launch(category.fileName!!) }
+                        }
+                    } else {
+                        Text(state.prefs.targetStatus(category) ?: "Dosya seçildi")
+                        if (state.prefs.times.isEmpty()) Text("Otomatik çalışması için Ayarlar'dan saat ekleyin.")
+                        Action(Icons.Rounded.Sync, "Şimdi güncelle", !writingFile) {
+                            withPermission { Scheduler.fileBackupNow(context) }
+                        }
+                        TextButton(onClick = { state.update { setTarget(category, null) } }) { Text("Otomatik yedeği kaldır") }
+                    }
+                }
                 Section("Paylaş ve gönder") {
                     Text("Drive kurulumu gerekmez: açılan listeden Drive, WhatsApp veya e-postayı seçin.")
                     Action(Icons.Rounded.Share, "Paylaş / Drive'a gönder", !busy) {

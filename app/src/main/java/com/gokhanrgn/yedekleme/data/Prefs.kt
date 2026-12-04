@@ -41,6 +41,20 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("driveConnected", false)
         set(v) = sp.edit().putBoolean("driveConnected", v).apply()
 
+    /** Kurulumsuz yedek: kullanıcının bir kez seçtiği dosya (ör. Drive'da). */
+    fun target(c: Category): String? = sp.getString("target_${c.name}", null)
+    fun targetStatus(c: Category): String? = sp.getString("status_${c.name}", null)
+    fun targetCount(c: Category): Int = sp.getInt("count_${c.name}", 0)
+
+    fun setTarget(c: Category, uri: String?) = sp.edit()
+        .putString("target_${c.name}", uri).remove("status_${c.name}").remove("count_${c.name}").apply()
+
+    fun setTargetResult(c: Category, status: String, count: Int? = null) {
+        val e = sp.edit().putString("status_${c.name}", status)
+        count?.let { e.putInt("count_${c.name}", it) }
+        e.apply()
+    }
+
     val history: List<RunRecord>
         get() {
             val arr = JSONArray(sp.getString("history", "[]"))

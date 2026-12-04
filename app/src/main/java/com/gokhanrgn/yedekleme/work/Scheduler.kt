@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 object Scheduler {
     const val BACKUP = "yedekleme"
     const val RESTORE = "geriyukleme"
+    const val FILES = "dosyayedegi"
     private const val TRIGGER_TAG = "zamanlayici"
 
     private fun network(wifiOnly: Boolean) = Constraints.Builder()
@@ -25,6 +26,12 @@ object Scheduler {
             .setInputData(workDataOf("only" to only?.name))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(BACKUP, ExistingWorkPolicy.KEEP, request)
+    }
+
+    fun fileBackupNow(context: Context) {
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            FILES, ExistingWorkPolicy.APPEND_OR_REPLACE, OneTimeWorkRequestBuilder<FileBackupWorker>().build()
+        )
     }
 
     fun restore(context: Context, category: Category, fileId: String?, localPath: String? = null) {
@@ -62,7 +69,8 @@ class TriggerWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val time = inputData.getString("time") ?: return Result.failure()
         val prefs = Prefs(applicationContext)
         if (time in prefs.times) {
-            Scheduler.backupNow(applicationContext, prefs.wifiOnly)
+            if (prefs.driveConnected) Scheduler.backupNow(applicationContext, prefs.wifiOnly)
+            if (Category.available.any { prefs.target(it) != null }) Scheduler.fileBackupNow(applicationContext)
             Scheduler.schedule(applicationContext, time, ExistingWorkPolicy.KEEP)
         }
         return Result.success()
