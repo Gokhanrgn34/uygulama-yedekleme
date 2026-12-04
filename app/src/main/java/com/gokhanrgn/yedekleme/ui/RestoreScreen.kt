@@ -1,13 +1,8 @@
 package com.gokhanrgn.yedekleme.ui
 
-import android.app.role.RoleManager
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
-import android.provider.Telephony
 import android.text.format.Formatter
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
@@ -35,8 +30,6 @@ fun RestoreScreen(state: AppState, message: (String) -> Unit, modifier: Modifier
     var selected by remember { mutableStateOf<DriveFile?>(null) }
     var files by remember { mutableStateOf<List<DriveFile>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<Pair<Category, String?>?>(null) }
-    var confirm by remember { mutableStateOf<Pair<Category, String?>?>(null) }
     val (running, status) = workStatus(Scheduler.RESTORE)
 
     fun load(block: suspend () -> Unit) {
@@ -57,48 +50,7 @@ fun RestoreScreen(state: AppState, message: (String) -> Unit, modifier: Modifier
         if (snapshots.isEmpty()) message("Drive'da henüz yedek yok")
     }
 
-    fun start() {
-        pending?.let { Scheduler.restore(context, it.first, it.second) }
-        pending = null
-    }
-
-    val smsRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (Telephony.Sms.getDefaultSmsPackage(context) == context.packageName) start()
-        else message("Mesajlar için geçici olarak varsayılan SMS uygulaması olarak seçilmeli.")
-    }
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { !it }) {
-            message("İzin verilmeden geri yüklenemez")
-        } else if (pending?.first == Category.SMS) {
-            val roles = context.getSystemService(RoleManager::class.java)
-            if (roles.isRoleHeld(RoleManager.ROLE_SMS)) start()
-            else smsRole.launch(roles.createRequestRoleIntent(RoleManager.ROLE_SMS))
-        } else start()
-    }
-
-    confirm?.let { request ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("${request.first.title} geri yüklensin mi?") },
-            text = {
-                Text(
-                    if (request.first == Category.SMS)
-                        "Uygulama geçici olarak varsayılan SMS uygulaması olacak. İşlem bitince eski SMS " +
-                            "uygulamanızı hemen geri seçin; bu sürede MMS alınamaz."
-                    else "Telefonda bulunmayan öğeler eklenir; mevcut veriler silinmez."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = null
-                    pending = request
-                    val category = request.first
-                    permissions.launch((category.readPermissions + category.writePermissions).toTypedArray())
-                }) { Text("Geri yükle") }
-            },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Vazgeç") } }
-        )
-    }
+    val restore = rememberRestore(context, message)
 
     Screen(modifier) {
         if (!state.prefs.driveConnected) {
@@ -109,18 +61,7 @@ fun RestoreScreen(state: AppState, message: (String) -> Unit, modifier: Modifier
             if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(status.orEmpty())
         }
-        if (Telephony.Sms.getDefaultSmsPackage(context) == context.packageName) Section("Dikkat") {
-            Text("Bu uygulama şu an varsayılan SMS uygulaması. Geri yükleme bitince eskisini seçin.")
-            Button(enabled = !running, onClick = {
-                try {
-                    context.startActivity(
-                        Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                } catch (e: ActivityNotFoundException) {
-                    message("Ayarlar > Uygulamalar > Varsayılan uygulamalar yolunu açın")
-                }
-            }) { Text("Varsayılan uygulamaları aç") }
-        }
+        DefaultSmsWarning(context, running, message)
 
         Button(onClick = { refresh() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.Refresh, null)
@@ -147,7 +88,7 @@ fun RestoreScreen(state: AppState, message: (String) -> Unit, modifier: Modifier
                     Icon(category.icon, null, tint = category.color)
                     Spacer(Modifier.width(10.dp))
                     Text("${category.title} (${file.properties["count"] ?: "?"})", Modifier.weight(1f))
-                    FilledTonalButton(enabled = !running, onClick = { confirm = category to file.id }) {
+                    FilledTonalButton(enabled = !running, onClick = { restore(category, file.id, null) }) {
                         Text("Yükle")
                     }
                 }
@@ -156,7 +97,7 @@ fun RestoreScreen(state: AppState, message: (String) -> Unit, modifier: Modifier
 
         Section("Fotoğraflar") {
             Text("Telefonda olmayan fotoğraflar Pictures/GeriYuklenen klasörüne indirilir.")
-            Button(enabled = !running, onClick = { confirm = Category.PHOTOS to null }) {
+            Button(enabled = !running, onClick = { restore(Category.PHOTOS, null, null) }) {
                 Text("Fotoğrafları geri yükle")
             }
         }

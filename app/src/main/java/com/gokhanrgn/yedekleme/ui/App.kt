@@ -1,11 +1,13 @@
 package com.gokhanrgn.yedekleme.ui
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Settings
@@ -16,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.gokhanrgn.yedekleme.backup.LocalFiles
+import com.gokhanrgn.yedekleme.data.Category
 import com.gokhanrgn.yedekleme.data.Prefs
 import com.gokhanrgn.yedekleme.drive.DriveAuth
 import com.google.android.gms.auth.api.identity.Identity
@@ -54,6 +58,11 @@ fun App() {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var driveError by remember { mutableStateOf<String?>(null) }
+
+    var detail by rememberSaveable { mutableStateOf<String?>(null) }
+    val category = detail?.let { Category.valueOf(it) }
+    BackHandler(enabled = category != null) { detail = null }
 
     fun message(text: String) {
         scope.launch { snackbar.showSnackbar(text) }
@@ -65,7 +74,7 @@ fun App() {
         }.onSuccess {
             state.update { driveConnected = true }
             message("Google Drive bağlandı")
-        }.onFailure { message("Bağlanılamadı: ${it.message}") }
+        }.onFailure { driveError = it.message ?: "Bilinmeyen hata" }
     }
 
     val connect: () -> Unit = {
@@ -80,15 +89,42 @@ fun App() {
                     message("Google Drive bağlandı")
                 }
             } catch (e: Exception) {
-                message("Bağlanılamadı: ${e.message}")
+                driveError = e.message ?: "Bilinmeyen hata"
             }
+        }
+    }
+
+    driveError?.let { error ->
+        AppTheme(state.prefs.theme, state.prefs.dynamicColor) {
+            AlertDialog(
+                onDismissRequest = { driveError = null },
+                title = { Text("Google Drive bağlanamadı") },
+                text = {
+                    Text(
+                        "Google Cloud'da bu uygulama için Android istemcisi tanımlı olmalı.\n\n" +
+                            "Paket: ${context.packageName}\nSHA-1: ${LocalFiles.signature(context)}\n\n" +
+                            "Hata: $error\n\nBu ayar olmadan da bir öğeyi açıp \"Paylaş / Drive'a gönder\" " +
+                            "ile dosyanızı Drive uygulamasına yollayabilirsiniz."
+                    )
+                },
+                confirmButton = { TextButton(onClick = { driveError = null }) { Text("Tamam") } }
+            )
         }
     }
 
     state.version // tema değişikliklerini izle
     AppTheme(state.prefs.theme, state.prefs.dynamicColor) {
         Scaffold(
-            topBar = { TopAppBar(title = { Text(listOf("Yedekle", "Geri yükle", "Ayarlar")[tab]) }) },
+            topBar = {
+                TopAppBar(
+                    title = { Text(category?.title ?: listOf("Yedekle", "Geri yükle", "Ayarlar")[tab]) },
+                    navigationIcon = {
+                        if (category != null) IconButton(onClick = { detail = null }) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Geri")
+                        }
+                    }
+                )
+            },
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 NavigationBar {
@@ -99,7 +135,7 @@ fun App() {
                     ).forEachIndexed { i, (label, icon) ->
                         NavigationBarItem(
                             selected = tab == i,
-                            onClick = { tab = i },
+                            onClick = { tab = i; detail = null },
                             icon = { Icon(icon, null) },
                             label = { Text(label) }
                         )
@@ -108,8 +144,9 @@ fun App() {
             }
         ) { padding ->
             val modifier = Modifier.padding(padding)
-            when (tab) {
-                0 -> HomeScreen(state, connect, ::message, modifier)
+            if (category != null) CategoryScreen(state, category, connect, ::message, modifier)
+            else when (tab) {
+                0 -> HomeScreen(state, connect, ::message, { detail = it.name }, modifier)
                 1 -> RestoreScreen(state, ::message, modifier)
                 else -> SettingsScreen(state, connect, modifier)
             }

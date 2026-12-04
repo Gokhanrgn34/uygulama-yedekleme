@@ -18,15 +18,19 @@ object Scheduler {
         .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
         .build()
 
-    fun backupNow(context: Context, wifiOnly: Boolean = false) {
-        val request = OneTimeWorkRequestBuilder<BackupWorker>().setConstraints(network(wifiOnly)).build()
+    /** only verilirse yalnızca o kategori yedeklenir. */
+    fun backupNow(context: Context, wifiOnly: Boolean = false, only: Category? = null) {
+        val request = OneTimeWorkRequestBuilder<BackupWorker>()
+            .setConstraints(network(wifiOnly))
+            .setInputData(workDataOf("only" to only?.name))
+            .build()
         WorkManager.getInstance(context).enqueueUniqueWork(BACKUP, ExistingWorkPolicy.KEEP, request)
     }
 
-    fun restore(context: Context, category: Category, fileId: String?) {
+    fun restore(context: Context, category: Category, fileId: String?, localPath: String? = null) {
         val request = OneTimeWorkRequestBuilder<RestoreWorker>()
             .setConstraints(network(false))
-            .setInputData(workDataOf("category" to category.name, "fileId" to fileId))
+            .setInputData(workDataOf("category" to category.name, "fileId" to fileId, "localPath" to localPath))
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(RESTORE, ExistingWorkPolicy.KEEP, request)
     }

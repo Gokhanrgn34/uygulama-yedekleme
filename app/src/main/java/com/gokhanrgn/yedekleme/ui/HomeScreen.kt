@@ -42,7 +42,13 @@ fun Screen(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-fun HomeScreen(state: AppState, connect: () -> Unit, message: (String) -> Unit, modifier: Modifier) {
+fun HomeScreen(
+    state: AppState,
+    connect: () -> Unit,
+    message: (String) -> Unit,
+    open: (Category) -> Unit,
+    modifier: Modifier
+) {
     val context = state.context
     val (running, status) = workStatus(Scheduler.BACKUP)
     // Arka plan işi bitince geçmiş yeniden okunur.
@@ -94,6 +100,28 @@ fun HomeScreen(state: AppState, connect: () -> Unit, message: (String) -> Unit, 
                 Icon(Icons.Rounded.CloudUpload, null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (connected) "Şimdi yedekle" else "Google Drive'a bağlan")
+            }
+        }
+
+        // Her öğenin kendi ekranı.
+        Category.entries.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { c ->
+                    ElevatedCard(
+                        onClick = { open(c) },
+                        modifier = Modifier.weight(1f),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(c.icon, null, Modifier.size(32.dp), tint = c.color)
+                            Text(c.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                            Text(
+                                if (c in Category.available) "Seçenekleri aç" else "Bu sürümde yok",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
             }
         }
 

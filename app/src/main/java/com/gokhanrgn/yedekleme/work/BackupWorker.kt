@@ -33,7 +33,8 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val context = applicationContext
         val prefs = Prefs(context)
-        val selected = prefs.categories
+        val only = inputData.getString("only")?.let { Category.valueOf(it) }
+        val selected = only?.let { setOf(it) } ?: prefs.categories
         val counts = mutableMapOf<Category, Int>()
         val errors = mutableListOf<String>()
         var bytes = 0L
@@ -73,7 +74,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                             }
                             val json = data.toString().toByteArray()
                             val folder = snapshot ?: drive.createFolder(
-                                SNAPSHOT_PREFIX + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()),
+                                SNAPSHOT_PREFIX + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()) + (only?.let { " (${it.title})" } ?: ""),
                                 root
                             ).also { snapshot = it }
                             drive.upload(
@@ -92,8 +93,8 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             }
 
             // Eski yedekleri yalnızca bu çalışma tamamen başarılıysa temizle.
-            if (prefs.keepCount > 0 && errors.isEmpty() && snapshot != null) {
-                drive.list(root).filter { it.name.startsWith(SNAPSHOT_PREFIX) }
+            if (only == null && prefs.keepCount > 0 && errors.isEmpty() && snapshot != null) {
+                drive.list(root).filter { it.name.startsWith(SNAPSHOT_PREFIX) && !it.name.endsWith(")") }
                     .sortedByDescending { it.name }
                     .drop(prefs.keepCount)
                     .forEach { drive.delete(it.id) }
